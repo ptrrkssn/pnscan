@@ -9,7 +9,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v6
 #    - name: install dependencies
 #      run: test -f /usr/include/readline/readline.h || sudo apt install libreadline-dev
     - name: configure
