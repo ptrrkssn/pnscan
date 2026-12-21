@@ -3,21 +3,21 @@
 **
 ** Copyright (c) 2002-2020, Peter Eriksson <pen@lysator.liu.se>
 ** All rights reserved.
-** 
+**
 ** Redistribution and use in source and binary forms, with or without
 ** modification, are permitted provided that the following conditions are met:
-** 
+**
 ** 1. Redistributions of source code must retain the above copyright notice, this
 **    list of conditions and the following disclaimer.
-** 
+**
 ** 2. Redistributions in binary form must reproduce the above copyright notice,
 **    this list of conditions and the following disclaimer in the documentation
 **    and/or other materials provided with the distribution.
-** 
+**
 ** 3. Neither the name of the copyright holder nor the names of its
 **    contributors may be used to endorse or promote products derived from
 **    this software without specific prior written permission.
-** 
+**
 ** THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
 ** AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
 ** IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
@@ -48,10 +48,10 @@ preBmBc(unsigned char *x,
 	int bmBc[])
 {
     int i;
-    
+
     for (i = 0; i < BM_ASIZE; ++i)
 	bmBc[i] = m;
-    
+
     for (i = 0; i < m - 1; ++i)
 	bmBc[x[i]] = m - i - 1;
 }
@@ -94,9 +94,9 @@ preBmGs(unsigned char *x, int m, int bmGs[])
     suff = (int *) calloc(sizeof(int), m);
     if (suff == NULL)
 	return -1;
-    
+
     suffixes(x, m, suff);
-    
+
     for (i = 0; i < m; ++i)
 	bmGs[i] = m;
 
@@ -130,23 +130,33 @@ bm_init(BM *bmp,
     bmp->bmGs = (int *) calloc(sizeof(int), m);
     if (bmp->bmGs == NULL)
 	return -1;
-    
+
     bmp->saved_m = m;
     bmp->saved_x = (unsigned char *) malloc(m);
     if (bmp->saved_x == NULL)
+    {
+        free(bmp->bmGs);
+        bmp->bmGs = NULL;
 	return -2;
-    
+    }
+
     for (i = 0; i < m; i++)
 	bmp->saved_x[i] = icase ? tolower(x[i]) : x[i];
-    
+
     /* Preprocessing */
     if (preBmGs(bmp->saved_x, m, bmp->bmGs) < 0)
+    {
+        free(bmp->saved_x);
+        bmp->saved_x = NULL;
+        free(bmp->bmGs);
+        bmp->bmGs = NULL;
 	return -3;
-    
+    }
+
     preBmBc((unsigned char *) bmp->saved_x, m, bmp->bmBc);
 
     return 0;
-}    
+}
 
 
 void
@@ -179,7 +189,7 @@ bm_search(BM *bmp,
 {
     int i, j, c;
     int nm = 0;
-    
+
 
     /* Searching */
     j = 0;
@@ -189,17 +199,17 @@ bm_search(BM *bmp,
 	     i >= 0 && bmp->saved_x[i] == (bmp->icase ? tolower(y[i + j]) : y[i + j]);
 	     --i)
 	    ;
-	
+
 	if (i < 0)
 	{
 	    if (mfun)
 	    {
 		++nm;
-		
+
 		c = mfun(y, n, j);
 		if (c)
 		    return (c < 0 ? c : nm);
-		
+
 		j += bmp->bmGs[0];
 	    }
 	    else
@@ -223,7 +233,7 @@ main(int argc,
 {
     int pos;
 
-    
+
     bm_setup(argv[1], strlen(argv[1]));
 
     pos = bm_search(argv[2], strlen(argv[2]));
