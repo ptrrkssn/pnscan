@@ -1,34 +1,34 @@
 /*
-** pnscan.c - Parallell Network Scanner
-**
-** Copyright (c) 2002-2027, Peter Eriksson <pen@lysator.liu.se>
-** All rights reserved.
-**
-** Redistribution and use in source and binary forms, with or without
-** modification, are permitted provided that the following conditions are met:
-**
-** 1. Redistributions of source code must retain the above copyright notice, this
-**    list of conditions and the following disclaimer.
-**
-** 2. Redistributions in binary form must reproduce the above copyright notice,
-**    this list of conditions and the following disclaimer in the documentation
-**    and/or other materials provided with the distribution.
-**
-** 3. Neither the name of the copyright holder nor the names of its
-**    contributors may be used to endorse or promote products derived from
-**    this software without specific prior written permission.
-**
-** THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-** AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-** IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-** DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-** FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-** DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-** SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-** CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-** OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-** OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-*/
+ * pnscan.c - Parallell Network Scanner
+ *
+ * Copyright (c) 2002-2027, Peter Eriksson <pen@lysator.liu.se>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * 3. Neither the name of the copyright holder nor the names of its
+ *    contributors may be used to endorse or promote products derived from
+ *    this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
 
 #include "config.h"
 
@@ -61,12 +61,14 @@
 #define RESPONSE_MAX_SIZE    1024
 
 
+char *argv0 = "pnscan";
 char version[] = PACKAGE_VERSION;
 
 unsigned char *wstr = NULL;
-int   wlen = 0;
+int wlen = 0;
+
 unsigned char *rstr = NULL;
-int   rlen = 0;
+int rlen = 0;
 
 int debug = 0;
 int verbose = 0;
@@ -85,15 +87,16 @@ int use_shutdown = 0;
 int maxlen  = 64;
 
 
-unsigned int first_port = 0;
-unsigned int last_port  = 0;
+uint16_t first_port = 0;
+uint16_t last_port  = 0;
 
-unsigned long  first_ip = 0x00000000;
-unsigned long  last_ip  = 0xFFFFFFFF;
+uint32_t first_ip = 0x00000000;
+uint32_t last_ip  = 0xFFFFFFFF;
 
 pthread_mutex_t cur_lock;
-unsigned long  cur_ip;
-unsigned int cur_port;
+
+uint32_t cur_ip;
+uint16_t cur_port;
 
 pthread_mutex_t print_lock;
 
@@ -102,8 +105,7 @@ BM bmb;
 
 
 void
-print_version(FILE *fp)
-{
+print_version(FILE *fp) {
     fprintf(fp, "[PNScan, version %s - %s %s]\n",
 	    version,
 	    __DATE__, __TIME__);
@@ -112,16 +114,14 @@ print_version(FILE *fp)
 
 int
 get_char_code(unsigned char **cp,
-	      int base)
-{
+	      int base) {
     int val = 0;
     int len = 0;
 
 
     while (len < (base == 16 ? 2 : 3) &&
 	   ((**cp >= '0' && **cp < '0'+(base > 10 ? 10 : base)) ||
-	    (base >= 10 && toupper(**cp) >= 'A' && toupper(**cp) < 'A'+base-10)))
-    {
+	    (base >= 10 && toupper(**cp) >= 'A' && toupper(**cp) < 'A'+base-10))) {
 	val *= base;
 
 	if (**cp >= '0' && **cp < '0'+(base > 10 ? 10 : base))
@@ -139,16 +139,14 @@ get_char_code(unsigned char **cp,
 
 
 int
-dehex(unsigned char *str)
-{
+dehex(unsigned char *str) {
     unsigned char *wp, *rp;
     int val;
 
 
     rp = wp = str;
 
-    while (*rp)
-    {
+    while (*rp) {
 	while (*rp && isspace(* (unsigned char *) rp))
 	    ++rp;
 
@@ -169,21 +167,17 @@ dehex(unsigned char *str)
 
 
 int
-deslash(unsigned char *str)
-{
+deslash(unsigned char *str) {
     unsigned char *wp, *rp;
 
 
     rp = wp = str;
 
-    while (*rp)
-    {
+    while (*rp) {
 	if (*rp != '\\')
 	    *wp++ = *rp++;
-	else
-	{
-	    switch (*++rp)
-	    {
+	else {
+	    switch (*++rp) {
 	      case 'n':
 		*wp++ = 10;
 		++rp;
@@ -242,18 +236,15 @@ deslash(unsigned char *str)
 void
 print_host(FILE *fp,
 	   struct in_addr in,
-	   unsigned int port)
-{
+	   uint16_t port) {
     struct hostent *hep = NULL;
 
 
-    if (pr_sym)
-    {
+    if (pr_sym) {
 	hep = gethostbyaddr((const char *) &in, sizeof(in), AF_INET);
 	fprintf(fp, "%-15s : %-40s : %5u",
 		inet_ntoa(in), hep ? hep->h_name : "(unknown)", port);
-    }
-    else
+    } else
 	fprintf(fp, "%-15s : %5u", inet_ntoa(in), port);
 }
 
@@ -261,15 +252,13 @@ print_host(FILE *fp,
 int
 t_write(int fd,
 	unsigned char *buf,
-	int len)
-{
+	int len) {
     int tw, wl, code;
     struct pollfd pfd;
 
 
     tw = len;
-    while (tw > 0)
-    {
+    while (tw > 0) {
 	pfd.fd = fd;
 	pfd.events = POLLOUT;
 	pfd.revents = 0;
@@ -277,8 +266,7 @@ t_write(int fd,
 	while ((code = poll(&pfd, 1, timeout)) < 0 && errno == EINTR)
 	    errno = 0;
 
-	if (code == 0)
-	{
+	if (code == 0) {
 	    code = -1;
 	    errno = ETIMEDOUT;
 	}
@@ -300,8 +288,7 @@ t_write(int fd,
 int
 t_read(int fd,
        unsigned char *buf,
-       int size)
-{
+       int size) {
     int len, code;
     struct pollfd pfd;
 
@@ -313,8 +300,7 @@ t_read(int fd,
     while ((code = poll(&pfd, 1, timeout)) < 0 && errno == EINTR)
 	errno = 0;
 
-    if (code == 0)
-    {
+    if (code == 0) {
 	errno = ETIMEDOUT;
 	return -1;
     }
@@ -326,10 +312,8 @@ t_read(int fd,
 }
 
 int
-is_text(unsigned char *cp, int slen)
-{
-    while (slen > 0 && (isprint(*cp) || *cp == '\0' || *cp == '\t' || *cp == '\n' || *cp == '\r'))
-    {
+is_text(unsigned char *cp, int slen) {
+    while (slen > 0 && (isprint(*cp) || *cp == '\0' || *cp == '\t' || *cp == '\n' || *cp == '\r')) {
 	--slen;
 	++cp;
     }
@@ -339,34 +323,28 @@ is_text(unsigned char *cp, int slen)
 
 
 int
-print_output(unsigned char *str, int slen)
-{
+print_output(unsigned char *str, int slen) {
     unsigned char *cp = str;
     int len;
 
 
     len = 0;
 
-    if (str == NULL)
-    {
+    if (str == NULL) {
 	printf("NULL");
 	return len;
     }
 
 
-    if (slen >= 2 && cp[0] == IAC && cp[1] >= xEOF)
-    {
+    if (slen >= 2 && cp[0] == IAC && cp[1] >= xEOF) {
 	printf("TEL : ");
 
-	while (len < slen && len < maxlen)
-	{
-	    if (*cp == IAC)
-	    {
+	while (len < slen && len < maxlen) {
+	    if (*cp == IAC) {
 		++len;
 
 		printf("<IAC>");
-		switch (*++cp)
-		{
+		switch (*++cp) {
 		  case 0:
 		    return len;
 
@@ -454,10 +432,8 @@ print_output(unsigned char *str, int slen)
 	    else if (isprint(*cp))
 		putchar(*cp);
 
-	    else
-	    {
-		switch (*cp)
-		{
+	    else {
+		switch (*cp) {
 		  case '\n':
 		    if (line_f)
 			return len;
@@ -490,17 +466,14 @@ print_output(unsigned char *str, int slen)
 	}
     }
 
-    else if (is_text(str, slen))
-    {
+    else if (is_text(str, slen)) {
 	printf("TXT : ");
 
-	while (len < slen && len < maxlen)
-	{
+	while (len < slen && len < maxlen) {
 	    if (isprint(* (unsigned char *) str))
 		putchar(*str);
 	    else
-		switch (*str)
-		{
+		switch (*str) {
 		  case '\0':
 		    printf("\\0");
 		    break;
@@ -530,11 +503,9 @@ print_output(unsigned char *str, int slen)
 	}
     }
 
-    else
-    {
+    else {
 	printf("HEX :");
-	while (len < slen && len < maxlen)
-	{
+	while (len < slen && len < maxlen) {
 	    printf(" %02x", * (unsigned char *) str);
 	    ++len;
 	    ++str;
@@ -547,9 +518,8 @@ print_output(unsigned char *str, int slen)
 
 
 int
-probe(unsigned long addr,
-      unsigned int port)
-{
+probe(uint32_t addr,
+      uint16_t port) {
     int fd, code, len;
     struct sockaddr_in sin;
     unsigned char buf[RESPONSE_MAX_SIZE];
@@ -568,8 +538,7 @@ probe(unsigned long addr,
     sin.sin_addr.s_addr = htonl(addr);
 
     code = fcntl(fd, F_GETFL, 0);
-    if (code < 0)
-    {
+    if (code < 0) {
 	close(fd);
 	return -1;
     }
@@ -579,8 +548,7 @@ probe(unsigned long addr,
 #else
     code = fcntl(fd, F_SETFL, code|O_NONBLOCK);
 #endif
-    if (code < 0)
-    {
+    if (code < 0) {
 	close(fd);
 	return -1;
     }
@@ -590,8 +558,7 @@ probe(unsigned long addr,
 	   errno == EINTR)
 	errno = 0;
 
-    if (code < 0 && errno == EINPROGRESS)
-    {
+    if (code < 0 && errno == EINPROGRESS) {
 	pfd.fd = fd;
 	pfd.events = POLLOUT;
 	pfd.revents = 0;
@@ -599,28 +566,23 @@ probe(unsigned long addr,
 	while ((code = poll(&pfd, 1, timeout)) < 0 && errno == EINTR)
 	    errno = 0;
 
-	if (code == 0)
-	{
+	if (code == 0) {
 	    code = -1;
 	    errno = ETIMEDOUT;
-	} else if (code > 0)
-        {
+	} else if (code > 0) {
             int error = 0;
             socklen_t len = sizeof(error);
 
             code = getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &len);
-            if (code >= 0 && error != 0)
-            {
+            if (code >= 0 && error != 0) {
                 errno = error;
                 code = -1;
             }
         }
     }
 
-    if (code < 0)
-    {
-	if (verbose)
-	{
+    if (code < 0) {
+	if (verbose) {
 	    pthread_mutex_lock(&print_lock);
 
 	    print_host(stderr, sin.sin_addr, port);
@@ -633,13 +595,10 @@ probe(unsigned long addr,
 	return 0;
     }
 
-    if (wstr)
-    {
+    if (wstr) {
 	code = t_write(fd, wstr, wlen);
-	if (code < 0)
-	{
-	    if (verbose)
-	    {
+	if (code < 0) {
+	    if (verbose) {
 		pthread_mutex_lock(&print_lock);
 
 		print_host(stderr, sin.sin_addr, port);
@@ -659,10 +618,8 @@ probe(unsigned long addr,
     while ((len = t_read(fd, buf, sizeof(buf)-1)) < 0 && errno == EINTR)
 	;
 
-    if (len < 0)
-    {
-	if (verbose)
-	{
+    if (len < 0) {
+	if (verbose) {
 	    pthread_mutex_lock(&print_lock);
 
 	    print_host(stderr, sin.sin_addr, port);
@@ -677,14 +634,12 @@ probe(unsigned long addr,
 
     buf[len] = '\0';
 
-    if (rstr)
-    {
+    if (rstr) {
 	int pos;
 
 	pos = bm_search(&bmb, buf, len, NULL);
 
-	if (pos >= 0)
-	{
+	if (pos >= 0) {
 	    if (line_f)
 		while (pos > 0 &&
 		       !(buf[pos-1] == '\n' || buf[pos-1] == '\r'))
@@ -701,8 +656,8 @@ probe(unsigned long addr,
 	    pthread_mutex_unlock(&print_lock);
 	}
     }
-    else
-    {
+
+    else {
 	pthread_mutex_lock(&print_lock);
 
 	print_host(stdout, sin.sin_addr, port);
@@ -719,26 +674,22 @@ probe(unsigned long addr,
 
 
 void *
-r_worker(void *arg)
-{
-    unsigned long addr;
-    unsigned int port;
+r_worker(void *arg) {
+    uint32_t addr;
+    uint16_t port;
     pthread_t tid;
 
 
     pthread_mutex_lock(&cur_lock);
 
-    while (!stop)
-    {
-	if (cur_ip <= last_ip)
-	{
+    while (!stop) {
+	if (cur_ip <= last_ip) {
 	    port = cur_port;
 	    addr = cur_ip++;
 	}
-	else
-	{
-	    if (cur_port >= last_port)
-	    {
+
+	else {
+	    if (cur_port >= last_port) {
 		stop = 1;
 		break;
 	    }
@@ -747,12 +698,10 @@ r_worker(void *arg)
 	    addr = cur_ip = first_ip;
 	}
 
-	if (aworkers >= tworkers-1 && tworkers < nworkers)
-	{
+	if (aworkers >= tworkers-1 && tworkers < nworkers) {
 	    ++tworkers;
 
-	    if (pthread_create(&tid, NULL, r_worker, NULL) != 0)
-	    {
+	    if (pthread_create(&tid, NULL, r_worker, NULL) != 0) {
 		--tworkers;
 		nworkers = tworkers;
 	    }
@@ -780,15 +729,12 @@ r_worker(void *arg)
 
 int
 get_host(char *str,
-	 unsigned long *ip)
-{
+	 uint32_t *ip) {
     struct hostent *hep;
     uint32_t tip;
 
-
     hep = gethostbyname(str);
-    if (hep && hep->h_addr_list &&hep->h_addr_list[0])
-    {
+    if (hep && hep->h_addr_list &&hep->h_addr_list[0]) {
 	tip = * (uint32_t *) (hep->h_addr_list[0]);
 	*ip = ntohl(tip);
 	return 1;
@@ -800,33 +746,32 @@ get_host(char *str,
 
 int
 get_service(char *str,
-	    unsigned int *pp)
-{
+	    uint16_t *pp) {
     struct servent *sep;
     char c;
+    unsigned int v;
 
 
     sep = getservbyname(str, "tcp");
-    if (sep)
-    {
+    if (sep) {
 	*pp = ntohs(sep->s_port);
 	return 1;
     }
 
-    if (sscanf(str, "%u%c", pp, &c) != 1)
+    if (sscanf(str, "%u%c", &v, &c) != 1)
 	return -1;
 
-    if (*pp < 1 || *pp > 65535)
+    if (v < 1 || v > 65535)
 	return 0;
 
+    *pp = v;
     return 1;
 }
 
 void *
-f_worker(void *arg)
-{
-    unsigned long addr;
-    unsigned int port;
+f_worker(void *arg) {
+    uint32_t addr;
+    uint16_t port;
     int code;
     char buf[1024];
     char *host;
@@ -837,10 +782,8 @@ f_worker(void *arg)
 
     pthread_mutex_lock(&cur_lock);
 
-    while (!stop)
-    {
-	if (fgets(buf, sizeof(buf), stdin) == NULL)
-	{
+    while (!stop) {
+	if (fgets(buf, sizeof(buf), stdin) == NULL) {
 	    if (debug)
 		fprintf(stderr, "*** GOT EOF ***\n");
 
@@ -853,8 +796,7 @@ f_worker(void *arg)
 	if (host == NULL || host[0] == '#')
 	    continue;
 
-	if (get_host(host, &addr) != 1)
-	{
+	if (get_host(host, &addr) != 1) {
 	    if (verbose)
 		fprintf(stderr, "%s: invalid host\n", host);
 	    continue;
@@ -862,10 +804,8 @@ f_worker(void *arg)
 
 	serv = strtok_r(NULL, " \t\n\r", &tokp);
 
-	if (serv == NULL)
-	{
-	    if (first_port == 0)
-	    {
+	if (serv == NULL) {
+	    if (first_port == 0) {
 		if (verbose)
 		    fprintf(stderr, "%s: missing service specification\n",
 			    host);
@@ -874,23 +814,20 @@ f_worker(void *arg)
 
 	    port = first_port;
 	}
-	else
-	{
+
+	else {
 	    code = get_service(serv, &port);
-	    if (code != 1)
-	    {
+	    if (code != 1) {
 		if (verbose)
 		    fprintf(stderr, "%s: invalid service (code=%d)\n", serv, code);
 		continue;
 	    }
 	}
 
-	if (aworkers >= tworkers-1 && tworkers < nworkers)
-	{
+	if (aworkers >= tworkers-1 && tworkers < nworkers) {
 	    ++tworkers;
 
-	    if (pthread_create(&tid, NULL, f_worker, NULL) != 0)
-	    {
+	    if (pthread_create(&tid, NULL, f_worker, NULL) != 0) {
 		--tworkers;
 		nworkers = tworkers;
 	    }
@@ -916,12 +853,8 @@ f_worker(void *arg)
 }
 
 
-char *argv0 = "pnscan";
-
-
 void
-usage(FILE *out)
-{
+usage(FILE *out) {
     fprintf(out, "Usage: %s [<options>] [{<CIDR>|<host-range> <port-range>} | <service>]\n", argv0);
 
     fputs("\n\
@@ -951,15 +884,13 @@ Command line options:\n", out);
 
 int
 get_network(char *str,
-	    unsigned long *np)
-{
+	    uint32_t *np) {
     struct netent *nep;
     struct in_addr ia;
 
 
     nep = getnetbyname(str);
-    if (nep)
-    {
+    if (nep) {
 	ia = inet_makeaddr(nep->n_net, 0);
 	*np = ntohl(ia.s_addr);
 	return 1;
@@ -971,17 +902,15 @@ get_network(char *str,
 
 int
 get_ip_range(char *str,
-	     unsigned long *first_ip,
-	     unsigned long *last_ip)
-{
+	     uint32_t *first_ip,
+	     uint32_t *last_ip) {
     char first[1024], last[1024];
     int len;
-    unsigned long ip;
-    unsigned long mask = 0;
+    uint32_t ip;
+    uint32_t mask = 0;
 
 
-    if (sscanf(str, "%1023[^/ ] / %u", first, &len) == 2)
-    {
+    if (sscanf(str, "%1023[^/ ] / %u", first, &len) == 2) {
 	/* CIDR */
 
 	if (get_network(first, &ip) != 1 || len < 0 || len > 32)
@@ -999,8 +928,7 @@ get_ip_range(char *str,
 	return 2;
     }
 
-    switch (sscanf(str, "%1023[^: ] : %1023s", first, last))
-    {
+    switch (sscanf(str, "%1023[^: ] : %1023s", first, last)) {
       case 1:
 	if (get_host(first, first_ip) != 1)
 	    return -1;
@@ -1024,9 +952,8 @@ get_ip_range(char *str,
 
 int
 get_port_range(char *str,
-	       unsigned int *first_port,
-	       unsigned int *last_port)
-{
+	       uint16_t *first_port,
+	       uint16_t *last_port) {
     char first[256];
     char last[256];
 
@@ -1034,11 +961,9 @@ get_port_range(char *str,
     memset(first, 0, sizeof(first));
     memset(last, 0, sizeof(last));
 
-    switch (sscanf(str, "%255[^: ] : %255s", first, last))
-    {
+    switch (sscanf(str, "%255[^: ] : %255s", first, last)) {
       case 1:
-	if (strcmp(first, "all") == 0)
-	{
+	if (strcmp(first, "all") == 0) {
 	  *first_port = 1;
 	  *last_port  = 65535;
 	  return 2;
@@ -1066,8 +991,7 @@ get_port_range(char *str,
 
 
 void
-e_fun(void)
-{
+e_fun(void) {
     printf("mworkers = %d, tworkers = %d, aworkers = %d, nworkers = %d\n",
 	   mworkers, tworkers, aworkers, nworkers);
 }
@@ -1075,8 +999,7 @@ e_fun(void)
 
 int
 main(int argc,
-     char *argv[])
-{
+     char *argv[]) {
     int i, j;
     struct rlimit rlb;
     char *arg;
@@ -1105,8 +1028,7 @@ main(int argc,
 
     for (i = 1; i < argc && argv[i][0] == '-'; i++)
 	for (j = 1; j > 0 && argv[i][j]; ++j)
-	    switch (argv[i][j])
-	    {
+	    switch (argv[i][j]) {
 	      case '-':
               case '\0':
 		++i;
@@ -1211,8 +1133,8 @@ main(int argc,
 		    arg = argv[++i];
                 else
                     arg = NULL;
-		if (!arg || sscanf(arg, "%u", &maxlen) != 1)
-		{
+
+		if (!arg || sscanf(arg, "%u", &maxlen) != 1) {
 		    fprintf(stderr, "%s: Invalid length specification: %s\n",
 			    argv[0], arg ? arg : "<null>");
 		    exit(1);
@@ -1228,8 +1150,7 @@ main(int argc,
                 else
                     arg = NULL;
 
-		if (!arg || sscanf(arg, "%u", &timeout) != 1)
-		{
+		if (!arg || sscanf(arg, "%u", &timeout) != 1) {
 		    fprintf(stderr,
 			    "%s: Invalid timeout specification: %s\n",
 			    argv[0], arg ? arg : "<null>");
@@ -1246,8 +1167,7 @@ main(int argc,
                 else
                     arg = NULL;
 
-		if (!arg || sscanf(arg, "%u", &nworkers) != 1)
-		{
+		if (!arg || sscanf(arg, "%u", &nworkers) != 1) {
 		    fprintf(stderr,
 			    "%s: Invalid workers specification: %s\n",
 			    argv[0], arg ? arg : "<null>");
@@ -1264,10 +1184,8 @@ main(int argc,
 
   EndOptions:
 
-    if (rstr)
-    {
-	if (bm_init(&bmb, rstr, rlen, ignore_case) < 0)
-	{
+    if (rstr) {
+	if (bm_init(&bmb, rstr, rlen, ignore_case) < 0)	{
 	    fprintf(stderr, "%s: Failed search string setup: %s\n",
 		    argv[0], rstr);
 	    exit(1);
@@ -1277,18 +1195,15 @@ main(int argc,
     if (debug)
 	atexit(e_fun);
 
-    if (i == argc || i+1 == argc)
-    {
+    if (i == argc || i+1 == argc) {
 	if (i + 1 == argc)
-	    if (get_service(argv[i], &first_port) != 1)
-	    {
+	    if (get_service(argv[i], &first_port) != 1) {
 		fprintf(stderr, "%s: Invalid port/service: %s\n",
 			argv[0], argv[i]);
 		exit(1);
 	    }
 
-	if (verbose || isatty(0))
-	{
+	if (verbose || isatty(0)) {
 	    if (!isatty(0))
 		fprintf(stderr, "[Reading host/address data from stdin]\n");
 	    else
@@ -1301,23 +1216,20 @@ main(int argc,
 	return 1; /* Not reached */
     }
 
-    if (i + 2 != argc)
-    {
+    if (i + 2 != argc) {
 	fprintf(stderr,
 		"%s: Missing or extra argument(s). Use '-h' for help.\n",
 		argv[0]);
 	exit(1);
     }
 
-    if (get_ip_range(argv[i], &first_ip, &last_ip) < 1)
-    {
+    if (get_ip_range(argv[i], &first_ip, &last_ip) < 1) {
 	fprintf(stderr, "%s: Invalid IP address range: %s\n",
 		argv[0], argv[i]);
 	exit(1);
     }
 
-    if (get_port_range(argv[i+1], &first_port, &last_port) < 1)
-    {
+    if (get_port_range(argv[i+1], &first_port, &last_port) < 1) {
 	fprintf(stderr, "%s: Invalid Port range: %s\n",
 		argv[0], argv[i+1]);
 	exit(1);
