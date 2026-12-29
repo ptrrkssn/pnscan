@@ -1,7 +1,7 @@
 /*
 ** pnscan.c - Parallell Network Scanner
 **
-** Copyright (c) 2002-2020, Peter Eriksson <pen@lysator.liu.se>
+** Copyright (c) 2002-2027, Peter Eriksson <pen@lysator.liu.se>
 ** All rights reserved.
 **
 ** Redistribution and use in source and binary forms, with or without
@@ -85,15 +85,15 @@ int use_shutdown = 0;
 int maxlen  = 64;
 
 
-int first_port = 0;
-int last_port  = 0;
+unsigned int first_port = 0;
+unsigned int last_port  = 0;
 
 unsigned long  first_ip = 0x00000000;
 unsigned long  last_ip  = 0xFFFFFFFF;
 
 pthread_mutex_t cur_lock;
 unsigned long  cur_ip;
-int cur_port;
+unsigned int cur_port;
 
 pthread_mutex_t print_lock;
 
@@ -242,7 +242,7 @@ deslash(unsigned char *str)
 void
 print_host(FILE *fp,
 	   struct in_addr in,
-	   int port)
+	   unsigned int port)
 {
     struct hostent *hep = NULL;
 
@@ -250,11 +250,11 @@ print_host(FILE *fp,
     if (pr_sym)
     {
 	hep = gethostbyaddr((const char *) &in, sizeof(in), AF_INET);
-	fprintf(fp, "%-15s : %-40s : %5d",
+	fprintf(fp, "%-15s : %-40s : %5u",
 		inet_ntoa(in), hep ? hep->h_name : "(unknown)", port);
     }
     else
-	fprintf(fp, "%-15s : %5d", inet_ntoa(in), port);
+	fprintf(fp, "%-15s : %5u", inet_ntoa(in), port);
 }
 
 
@@ -548,7 +548,7 @@ print_output(unsigned char *str, int slen)
 
 int
 probe(unsigned long addr,
-      int port)
+      unsigned int port)
 {
     int fd, code, len;
     struct sockaddr_in sin;
@@ -722,7 +722,7 @@ void *
 r_worker(void *arg)
 {
     unsigned long addr;
-    int port;
+    unsigned int port;
     pthread_t tid;
 
 
@@ -800,7 +800,7 @@ get_host(char *str,
 
 int
 get_service(char *str,
-	    int *pp)
+	    unsigned int *pp)
 {
     struct servent *sep;
     char c;
@@ -826,7 +826,8 @@ void *
 f_worker(void *arg)
 {
     unsigned long addr;
-    int port, code;
+    unsigned int port;
+    int code;
     char buf[1024];
     char *host;
     char *serv;
@@ -924,7 +925,7 @@ usage(FILE *out)
     fprintf(out, "Usage: %s [<options>] [{<CIDR>|<host-range> <port-range>} | <service>]\n", argv0);
 
     fputs("\n\
-This program implements a multithreaded TCP port scanner.\n\
+This program implements a multithreaded TCP port scanner for IPv4.\n\
 More information may be found at:\n\
 \thttp://www.lysator.liu.se/~pen/pnscan\n\
 \n\
@@ -1023,8 +1024,8 @@ get_ip_range(char *str,
 
 int
 get_port_range(char *str,
-	       int *first_port,
-	       int *last_port)
+	       unsigned int *first_port,
+	       unsigned int *last_port)
 {
     char first[256];
     char last[256];
@@ -1111,36 +1112,36 @@ main(int argc,
 		++i;
 		goto EndOptions;
 
+	      case 'h':
+		usage(stdout);
+		exit(0);
+
 	      case 'V':
 		print_version(stdout);
-		break;
-
-	      case 'd':
-		++debug;
-		break;
-
-	      case 'i':
-		ignore_case = 1;
 		break;
 
 	      case 'v':
 		++verbose;
 		break;
 
-	      case 'h':
-		usage(stdout);
-		exit(0);
-
-	      case 'l':
-		++line_f;
+	      case 'd':
+		++debug;
 		break;
 
 	      case 's':
 		++pr_sym;
 		break;
 
+	      case 'i':
+		ignore_case = 1;
+		break;
+
 	      case 'S':
 		++use_shutdown;
+		break;
+
+	      case 'l':
+		++line_f;
 		break;
 
 	      case 'w':
@@ -1173,21 +1174,6 @@ main(int argc,
 		j = -2;
 		break;
 
-	      case 'R':
-		if (argv[i][2])
-		    rstr = (unsigned char *) strdup(argv[i]+2);
-		else if (i+1 < argc)
-		    rstr = (unsigned char *) strdup(argv[++i]);
-                else {
-                  fprintf(stderr, "%s: Missing required argument for '-R\n",
-                          argv[0]);
-                  exit(1);
-                }
-
-		rlen = dehex(rstr);
-		j = -2;
-		break;
-
 	      case 'r':
 		if (argv[i][2])
 		    rstr = (unsigned char *) strdup(argv[i]+2);
@@ -1203,12 +1189,28 @@ main(int argc,
 		j = -2;
 		break;
 
+	      case 'R':
+		if (argv[i][2])
+		    rstr = (unsigned char *) strdup(argv[i]+2);
+		else if (i+1 < argc)
+		    rstr = (unsigned char *) strdup(argv[++i]);
+                else {
+                  fprintf(stderr, "%s: Missing required argument for '-R\n",
+                          argv[0]);
+                  exit(1);
+                }
+
+		rlen = dehex(rstr);
+		j = -2;
+		break;
+
 	      case 'L':
 		if (argv[i][2])
 		    arg = argv[i]+2;
-		else
+		else if (i+1 < argc)
 		    arg = argv[++i];
-
+                else
+                    arg = NULL;
 		if (!arg || sscanf(arg, "%u", &maxlen) != 1)
 		{
 		    fprintf(stderr, "%s: Invalid length specification: %s\n",
@@ -1221,8 +1223,10 @@ main(int argc,
 	      case 't':
 		if (argv[i][2])
 		    arg = argv[i]+2;
-		else
+		else if (i+1 < argc)
 		    arg = argv[++i];
+                else
+                    arg = NULL;
 
 		if (!arg || sscanf(arg, "%u", &timeout) != 1)
 		{
@@ -1237,8 +1241,10 @@ main(int argc,
 	      case 'n':
 		if (argv[i][2])
 		    arg = argv[i]+2;
-		else
+		else if (i+1 < argc)
 		    arg = argv[++i];
+                else
+                    arg = NULL;
 
 		if (!arg || sscanf(arg, "%u", &nworkers) != 1)
 		{
